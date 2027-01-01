@@ -133,7 +133,7 @@ object ChatApi {
         } catch (e: ApiException) {
             throw e
         } catch (e: IOException) {
-            throw netzfehler(e)
+            throw networkError(e)
         } finally {
             // EIN Sync je Antwort statt einer je Schreib-Tool: "Milch, Butter,
             // Brot" ist damit ein Commit, nicht drei volle Sync-Runden. Im
@@ -153,10 +153,10 @@ object ChatApi {
         }
     }
 
-    /** Netzfehler im Klartext — die Oberfläche zeigt die Meldung direkt an. */
-    private fun netzfehler(e: IOException) = ApiException(
+    /** Netzfehler im Klartext – die Oberfläche zeigt die Meldung direkt an. */
+    private fun networkError(e: IOException) = ApiException(
         when (e) {
-            is java.net.UnknownHostException -> "Keine Internetverbindung — der KI-Dienst ist nicht erreichbar."
+            is java.net.UnknownHostException -> "Keine Internetverbindung – der KI-Dienst ist nicht erreichbar."
             is java.net.SocketTimeoutException -> "Die KI hat nicht rechtzeitig geantwortet (Zeitüberschreitung)."
             else -> "Die Verbindung zum KI-Dienst ist abgebrochen."
         },
@@ -232,7 +232,7 @@ object ChatApi {
         } catch (e: ApiException) {
             throw e
         } catch (e: IOException) {
-            throw netzfehler(e)
+            throw networkError(e)
         }
         SkillMarkdown.parse(stripCodeFence(text), fallbackName = "neuer-skill")
     }
@@ -878,7 +878,7 @@ object ChatApi {
             JSONArray()
         }
         if (tools.length() > 0 && !LlmRequestParams.openAiSupportsTools(model)) {
-            throw ApiException("$model kann in dieser App keine Werkzeuge nutzen — bitte gpt-6-luna oder gpt-6-sol wählen.")
+            throw ApiException("$model kann in dieser App keine Werkzeuge nutzen – bitte gpt-6-luna oder gpt-6-sol wählen.")
         }
 
         for (round in 0..MAX_TOOL_ROUNDS) {

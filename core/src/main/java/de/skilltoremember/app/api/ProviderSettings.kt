@@ -23,7 +23,7 @@ object ProviderSettings {
      * offizielle Nachfolger ist gpt-6-luna.
      * https://developers.openai.com/api/docs/deprecations
      */
-    private val ABGESCHALTET = Regex("""gpt-4(o|\.1)(-mini)?(-\d{4}-\d{2}-\d{2})?""")
+    private val RETIRED_OPENAI = Regex("""gpt-4(o|\.1)(-mini)?(-\d{4}-\d{2}-\d{2})?""")
 
     /** Aktive Konfiguration für API-Aufrufe. */
     data class ActiveConfig(val provider: String, val apiKey: String, val model: String)
@@ -41,7 +41,7 @@ object ProviderSettings {
         val stored = prefs(context).getString("${provider}Model", "")!!.trim()
         return when {
             stored.isEmpty() -> defaultModel(provider)
-            ABGESCHALTET.matches(stored) -> DEFAULT_MODEL_OPENAI
+            RETIRED_OPENAI.matches(stored) -> DEFAULT_MODEL_OPENAI
             else -> stored
         }
     }
