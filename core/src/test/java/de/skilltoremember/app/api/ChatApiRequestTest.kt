@@ -66,7 +66,7 @@ class ChatApiRequestTest {
             .toString(),
     )
 
-    private fun gesendet() = JSONObject(server.takeRequest().body.readUtf8())
+    private fun sentBody() = JSONObject(server.takeRequest().body.readUtf8())
 
     private fun autor() = runBlocking { ChatApi.generateSkill(context, "Einkaufsliste") }
 
@@ -77,7 +77,7 @@ class ChatApiRequestTest {
 
         assertEquals("test", autor().name)
 
-        val body = gesendet()
+        val body = sentBody()
         assertEquals("disabled", body.getJSONObject("thinking").getString("type"))
         assertEquals(2048, body.getInt("max_tokens"))
     }

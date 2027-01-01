@@ -10,7 +10,7 @@ object ModelPricing {
     /** Vorschlagslisten für das Modell-Dropdown, erster Eintrag = Default. */
     val SUGGESTED_ANTHROPIC = listOf("claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5")
 
-    // Nur Modelle, die Werkzeuge in Chat Completions können — ohne sie gibt es
+    // Nur Modelle, die Werkzeuge in Chat Completions können – ohne sie gibt es
     // in dieser App weder Skills noch Gedächtnis (gpt-6.2-sol kann es nicht).
     val SUGGESTED_OPENAI = listOf("gpt-6-luna", "gpt-6-sol")
 
@@ -34,7 +34,7 @@ object ModelPricing {
         "claude-sonnet-5-5" to Price(2.00, 10.00),
         "claude-sonnet-5" to Price(2.00, 10.00),
         "claude-sonnet-4-6" to Price(3.00, 15.00),
-        // Gilt bis 100.000 Input-Tokens je Aufruf — mehr schickt die App nicht.
+        // Gilt bis 100.000 Input-Tokens je Aufruf – mehr schickt die App nicht.
         "claude-haiku-5-5" to Price(0.10, 0.50),
         "claude-haiku-4-5" to Price(1.00, 5.00),
         "gpt-6.2-sol" to Price(2.00, 10.00),
