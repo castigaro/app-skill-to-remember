@@ -80,11 +80,11 @@ class ChatApiTest {
 
     @Test
     fun `Skill-Autor hebt kleine Modelle an, laesst grosse in Ruhe`() {
-        assertEquals("claude-sonnet-5", ChatApi.skillAuthorModel("anthropic", "claude-haiku-4-5"))
+        assertEquals("claude-sonnet-5-6", ChatApi.skillAuthorModel("anthropic", "claude-haiku-5-5"))
         assertEquals("claude-sonnet-5", ChatApi.skillAuthorModel("anthropic", "claude-sonnet-5"))
         assertEquals("claude-opus-4-8", ChatApi.skillAuthorModel("anthropic", "claude-opus-4-8"))
-        assertEquals("gpt-4o", ChatApi.skillAuthorModel("openai", "gpt-4o-mini"))
-        assertEquals("gpt-4o", ChatApi.skillAuthorModel("openai", "gpt-4o"))
+        assertEquals("gpt-6.2-sol", ChatApi.skillAuthorModel("openai", "gpt-6-luna"))
+        assertEquals("gpt-6-sol", ChatApi.skillAuthorModel("openai", "gpt-6-sol"))
     }
 
     @Test
