@@ -15,8 +15,15 @@ object ProviderSettings {
     const val PROVIDER_ANTHROPIC = "anthropic"
     const val PROVIDER_OPENAI = "openai"
 
-    const val DEFAULT_MODEL_ANTHROPIC = "claude-sonnet-5"
-    const val DEFAULT_MODEL_OPENAI = "gpt-4o-mini"
+    const val DEFAULT_MODEL_ANTHROPIC = "claude-sonnet-5-6"
+    const val DEFAULT_MODEL_OPENAI = "gpt-6-luna"
+
+    /**
+     * OpenAI schaltet GPT-4o und GPT-4.1 samt mini am 14.01.2027 ab; der
+     * offizielle Nachfolger ist gpt-6-luna.
+     * https://developers.openai.com/api/docs/deprecations
+     */
+    private val ABGESCHALTET = Regex("""gpt-4(o|\.1)(-mini)?(-\d{4}-\d{2}-\d{2})?""")
 
     /** Aktive Konfiguration für API-Aufrufe. */
     data class ActiveConfig(val provider: String, val apiKey: String, val model: String)
@@ -31,9 +38,12 @@ object ProviderSettings {
         prefs(context).getString("${provider}Key", "")!!
 
     fun getModel(context: Context, provider: String): String {
-        val stored = prefs(context).getString("${provider}Model", "")!!
-        if (stored.isNotBlank()) return stored
-        return defaultModel(provider)
+        val stored = prefs(context).getString("${provider}Model", "")!!.trim()
+        return when {
+            stored.isEmpty() -> defaultModel(provider)
+            ABGESCHALTET.matches(stored) -> DEFAULT_MODEL_OPENAI
+            else -> stored
+        }
     }
 
     fun isEnabled(context: Context, provider: String): Boolean =

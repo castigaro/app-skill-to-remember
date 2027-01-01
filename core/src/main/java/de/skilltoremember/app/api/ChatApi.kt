@@ -87,7 +87,15 @@ object ChatApi {
 
     private val JSON = "application/json".toMediaType()
 
-    private val client = OkHttpClient.Builder()
+    /** Obergrenze der sichtbaren Antwort; Denkphase regelt [LlmRequestParams]. */
+    private const val MAX_TOKENS = 2048
+
+    /** Für Tests überschreibbar (MockWebServer statt echter Anbieter-URLs). */
+    internal var anthropicUrl = "https://api.anthropic.com/v1/messages"
+    internal var openAiUrl = "https://api.openai.com/v1/chat/completions"
+
+    /** Für Tests ersetzbar (kurze Zeitlimits). */
+    internal var client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
         .build()
@@ -122,6 +130,10 @@ object ChatApi {
             } else {
                 requestAnthropic(context, config.apiKey, config.model, systemPrompt, verlauf, skills, memoryStore, turn = turn)
             }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw netzfehler(e)
         } finally {
             // EIN Sync je Antwort statt einer je Schreib-Tool: "Milch, Butter,
             // Brot" ist damit ein Commit, nicht drei volle Sync-Runden. Im
@@ -140,6 +152,15 @@ object ChatApi {
             }
         }
     }
+
+    /** Netzfehler im Klartext — die Oberfläche zeigt die Meldung direkt an. */
+    private fun netzfehler(e: IOException) = ApiException(
+        when (e) {
+            is java.net.UnknownHostException -> "Keine Internetverbindung — der KI-Dienst ist nicht erreichbar."
+            is java.net.SocketTimeoutException -> "Die KI hat nicht rechtzeitig geantwortet (Zeitüberschreitung)."
+            else -> "Die Verbindung zum KI-Dienst ist abgebrochen."
+        },
+    )
 
     /**
      * Zustand einer einzelnen Antwort-Runde: gab es Schreibzugriffe (dann am
@@ -202,18 +223,25 @@ object ChatApi {
             ?: throw ApiException("Kein aktiver API-Key — in den Einstellungen hinterlegen oder aktivieren.")
         val model = skillAuthorModel(config.provider, config.model)
         val history = listOf(Message(Message.ROLE_USER, idea))
-        val text = if (config.provider == ProviderSettings.PROVIDER_OPENAI) {
-            requestOpenAi(context, config.apiKey, model, SKILL_AUTHOR_PROMPT, history, emptyList(), null, withTools = false)
-        } else {
-            requestAnthropic(context, config.apiKey, model, SKILL_AUTHOR_PROMPT, history, emptyList(), null, withTools = false)
+        val text = try {
+            if (config.provider == ProviderSettings.PROVIDER_OPENAI) {
+                requestOpenAi(context, config.apiKey, model, SKILL_AUTHOR_PROMPT, history, emptyList(), null, withTools = false)
+            } else {
+                requestAnthropic(context, config.apiKey, model, SKILL_AUTHOR_PROMPT, history, emptyList(), null, withTools = false)
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw netzfehler(e)
         }
         SkillMarkdown.parse(stripCodeFence(text), fallbackName = "neuer-skill")
     }
 
     /** Kleine Modelle liefern gültiges Format, aber flachere Anleitungen — fürs einmalige Schreiben lohnt die nächste Stufe. */
     internal fun skillAuthorModel(provider: String, model: String): String = when {
-        provider == ProviderSettings.PROVIDER_OPENAI && model.contains("mini", ignoreCase = true) -> "gpt-4o"
-        provider != ProviderSettings.PROVIDER_OPENAI && model.contains("haiku", ignoreCase = true) -> "claude-sonnet-5"
+        provider == ProviderSettings.PROVIDER_OPENAI &&
+            listOf("mini", "luna").any { model.contains(it, ignoreCase = true) } -> "gpt-6.2-sol"
+        provider != ProviderSettings.PROVIDER_OPENAI && model.contains("haiku", ignoreCase = true) -> "claude-sonnet-5-6"
         else -> model
     }
 
@@ -674,14 +702,14 @@ object ChatApi {
         for (round in 0..MAX_TOOL_ROUNDS) {
             val body = JSONObject().apply {
                 put("model", model)
-                put("max_tokens", 2048)
+                LlmRequestParams.applyAnthropic(this, model, MAX_TOKENS, withTools = tools.length() > 0)
                 put("system", systemPrompt)
                 put("messages", messages)
                 if (tools.length() > 0) put("tools", tools)
             }
 
             val request = Request.Builder()
-                .url("https://api.anthropic.com/v1/messages")
+                .url(anthropicUrl)
                 .header("x-api-key", apiKey)
                 .header("anthropic-version", "2023-06-01")
                 .post(body.toString().toRequestBody(JSON))
@@ -849,19 +877,20 @@ object ChatApi {
         } else {
             JSONArray()
         }
+        if (tools.length() > 0 && !LlmRequestParams.openAiSupportsTools(model)) {
+            throw ApiException("$model kann in dieser App keine Werkzeuge nutzen — bitte gpt-6-luna oder gpt-6-sol wählen.")
+        }
 
         for (round in 0..MAX_TOOL_ROUNDS) {
             val body = JSONObject().apply {
                 put("model", model)
-                // Nicht "max_tokens": das ist bei OpenAI deprecated, und neuere
-                // Modelle (o-Serie u. a.) lehnen es ab — das Modellfeld ist frei wählbar.
-                put("max_completion_tokens", 2048)
+                LlmRequestParams.applyOpenAi(this, model, MAX_TOKENS)
                 put("messages", messages)
                 if (tools.length() > 0) put("tools", tools)
             }
 
             val request = Request.Builder()
-                .url("https://api.openai.com/v1/chat/completions")
+                .url(openAiUrl)
                 .header("Authorization", "Bearer $apiKey")
                 .post(body.toString().toRequestBody(JSON))
                 .build()
@@ -901,7 +930,7 @@ object ChatApi {
                     return@use
                 }
 
-                val text = message.optString("content").trim()
+                val text = if (message.isNull("content")) "" else message.getString("content").trim()
                 if (text.isBlank()) throw ApiException("Leere Antwort vom Modell.")
                 return text
             }
